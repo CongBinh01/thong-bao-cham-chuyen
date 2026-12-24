@@ -55,7 +55,7 @@ button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px
 .hint{font-size:13px;color:var(--grey);margin:6px 0 10px}
 .hint code{background:var(--field);padding:1px 4px;border-radius:3px}
 .tabs{display:flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin-bottom:12px}
-.tabs button{flex:1;border:0;border-radius:0}
+.tabs button{flex:1;border:0;border-radius:0;padding:4px 6px;font-size:14px;line-height:1.2}
 .tabs button[aria-pressed=true]{background:var(--rule);color:var(--bg)}
 #msg{min-height:300px;font-size:16px;line-height:1.6;border-left:6px solid var(--red);border-radius:0 6px 6px 0;padding:14px 14px 14px 16px;margin:0 0 4px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -139,7 +139,7 @@ input.got,textarea.got{background:color-mix(in srgb,var(--rule) 20%,var(--field)
         <label>NETD<input id="netd" type="time"></label>
       </div>
       <label class="check"><input id="next" type="checkbox"> NETD sang ngày hôm sau</label>
-      <label>Lý do / nội dung triển khai KHB<textarea id="lydo" class="up" placeholder="DO ẢNH HƯỞNG TÀU XUỐNG MUỘN"></textarea></label>
+      <label>Lý do / nội dung triển khai KHB<textarea id="lydo" placeholder="Do ảnh hưởng của tàu VN698 BKKDAD về muộn"></textarea></label>
       <div class="chips" id="chips"></div>
       <div class="grid" style="margin-top:14px">
         <label>Người báo cáo<input id="nguoi" placeholder="Mr Long"></label>
@@ -175,7 +175,8 @@ input.got,textarea.got{background:color-mix(in srgb,var(--rule) 20%,var(--field)
     <section>
       <h2><b>3</b> Tin nhắn tự động</h2>
       <div class="tabs" role="group" aria-label="Loại tin nhắn">
-        <button type="button" data-k="phong" aria-pressed="true">Báo phòng</button>
+        <button type="button" data-k="phong" aria-pressed="true">Mẫu ASOC DAD</button>
+        <button type="button" data-k="phong2" aria-pressed="false">Mẫu TB DAD</button>
         <button type="button" data-k="khach" aria-pressed="false">Báo khách</button>
       </div>
       <textarea id="msg" aria-label="Tin nhắn"></textarea>
@@ -186,7 +187,7 @@ input.got,textarea.got{background:color-mix(in srgb,var(--rule) 20%,var(--field)
       </div>
       <details>
         <summary>Sửa mẫu tin nhắn</summary>
-        <p class="hint">Mã dùng được: <code>{ngay}</code> (22DEC2026) <code>{ngayvn}</code> (22/12/2026) <code>{donvi}</code> <code>{chuyenden}</code> <code>{hanhtrinhden}</code> <code>{eta}</code> <code>{chuyendi}</code> <code>{hanhtrinhdi}</code> <code>{etd}</code> <code>{netd}</code> <code>{cham}</code> <code>{lydo}</code> <code>{ac}</code> <code>{accu}</code> <code>{vitri}</code> <code>{cf}</code> <code>{bk}</code> <code>{nguoi}</code>. Dòng nào có mã chưa nhập sẽ tự ẩn. Mẫu được lưu trên máy này.</p>
+        <p class="hint">Mã dùng được: <code>{ngay}</code> (22DEC2026) <code>{ngayvn}</code> (22/12/2026) <code>{donvi}</code> <code>{chuyenden}</code> <code>{hanhtrinhden}</code> <code>{eta}</code> <code>{chuyendi}</code> <code>{hanhtrinhdi}</code> <code>{etd}</code> <code>{netd}</code> <code>{cham}</code> <code>{lydo}</code> <code>{ac}</code> <code>{accu}</code> <code>{vitri}</code> <code>{cf}</code> (203 ghế (08J/18W/177Y)) <code>{cftong}</code> (203) <code>{cfkhoang}</code> (08J/18W/177Y) <code>{bk}</code> <code>{bktong}</code> <code>{bkkhoang}</code> <code>{nguoi}</code>. Dòng nào có mã chưa nhập sẽ tự ẩn. Mẫu được lưu trên máy này.</p>
         <textarea id="tpl" aria-label="Mẫu tin nhắn"></textarea>
         <div class="row"><button type="button" id="resetTpl">Khôi phục mẫu gốc</button></div>
       </details>
@@ -205,6 +206,7 @@ const KEEP=['donvi','nguoi','ngay'];
 const REASONS=['DO ẢNH HƯỞNG TÀU XUỐNG MUỘN','DO THỜI TIẾT XẤU','DO KỸ THUẬT','DO ĐIỀU HÀNH KHAI THÁC','DO CHỜ KHÁCH NỐI CHUYẾN','DO ĐIỀU HÀNH BAY (ATC)'];
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const SAMPLE={ngay:'2026-12-22',donvi:'TB ASOC DAD',cden:'VN179',hden:'HAN-DAD',eta:'17:50',cdi:'VN180',hdi:'DAD-HAN',etd:'18:05',netd:'18:25',next:false,lydo:'DO ẢNH HƯỞNG TÀU XUỐNG MUỘN',nguoi:'Mr Long',ac:'32K-A513',accu:'',vitri:'Gate 7',cfj:'8',cfw:'18',cfy:'177',bkj:'6',bkw:'15',bky:'165'};
+const SAMPLE2={ngay:'2026-12-07',donvi:'TB ASOC DAD',cden:'VN698',hden:'BKK-DAD',eta:'',cdi:'VN691',hdi:'DAD-SIN',etd:'15:00',netd:'15:25',next:false,lydo:'Do ảnh hưởng của tàu VN698 BKKDAD về muộn',nguoi:'Huy Long',ac:'32D-VNA613',accu:'',vitri:'',cfj:'8',cfw:'',cfy:'199',bkj:'',bkw:'',bky:'176'};
 const DEF={
 phong:`Ngày {ngay}, {donvi} xin báo cáo: {lydo}:
 Tàu bay thực hiện chuyến {chuyenden} {hanhtrinhden} ETA {eta}
@@ -219,6 +221,18 @@ Tàu bay thực hiện chuyến {chuyenden} {hanhtrinhden} ETA {eta}
 -Đề nghị các đơn vị lưu ý triển khai phục vụ chuyến bay.
 
 Trân trọng, {nguoi}`,
+phong2:`Ngày {ngay}: TB DAD xin báo cáo: {lydo}:
+🔹{chuyendi} {hanhtrinhdi} ETD {etd} trễ thành NETD {netd}
+🔸AC: {ac}
+🔸AC cũ: {accu}
+🔸CF: {cftong} ({cfkhoang})
+🔸BK: {bktong} ({bkkhoang})
+=> Chuyến bay chậm {cham}
+
+* Đề nghị các đơn vị lưu ý triển khai phục vụ chuyến bay.
+
+
+Trân trọng/{nguoi}.`,
 khach:`Kính gửi Quý hành khách,
 Chuyến bay {chuyendi} {hanhtrinhdi} ngày {ngayvn} dự kiến khởi hành lúc {etd} nay được điều chỉnh sang {netd} (chậm {cham}).
 Cửa ra tàu bay: {vitri}
@@ -258,8 +272,9 @@ function data(){
     donvi:v('donvi'),chuyenden:up('cden'),hanhtrinhden:up('hden'),eta:v('eta'),
     chuyendi:up('cdi'),hanhtrinhdi:up('hdi'),etd:v('etd'),netd,
     cham:dl?(dl.d<60?`${dl.d} phút`:`${dl.d} phút (${hm(dl.d)})`):'',
-    lydo:up('lydo').replace(/[\s.:;,]+$/,''),nguoi:v('nguoi'),ac:up('ac'),accu:up('accu'),vitri:v('vitri'),
-    cf:cf.has?`${cf.t} ghế (${cf.txt})`:'',bk:bk.has?`${bk.t} pax (${bk.txt})`:''
+    lydo:v('lydo').replace(/[\s.:;,]+$/,''),nguoi:v('nguoi'),ac:up('ac'),accu:up('accu'),vitri:v('vitri'),
+    cf:cf.has?`${cf.t} ghế (${cf.txt})`:'',bk:bk.has?`${bk.t} pax (${bk.txt})`:'',
+    cftong:cf.has?String(cf.t):'',cfkhoang:cf.txt,bktong:bk.has?String(bk.t):'',bkkhoang:bk.txt
   };
 }
 function fill(t,d){
@@ -273,6 +288,7 @@ function render(){
   $('b_cdi').textContent=d.chuyendi||'—';$('b_hdi').textContent=d.hanhtrinhdi||'—';
   $('b_etd').textContent=d.etd||'—';$('b_netd').textContent=v('netd')||'—';
   $('b_cham').textContent=dl?`+${dl.d}'`:'—';
+  const ar=arrReason();$('chipArr').hidden=!ar;$('chipArr').textContent=ar;
 }
 function snap(){const o={};FIELDS.forEach(k=>o[k]=getF(k));return o}
 function save(){store.set('tbcc_form',snap())}
@@ -300,7 +316,8 @@ async function saveTxt(){
   catch(e){toast('Chưa lưu được file')}
 }
 function setKind(k){
-  kind=k;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+  if(!DEF[k])k='phong';
+  kind=k;store.set('tbcc_kind',k);document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
   $('tpl').value=tpls[k];render();
 }
 function setAll(o){FIELDS.forEach(k=>setF(k,o[k]));render();save()}
@@ -310,18 +327,19 @@ const saved=store.get('tbcc_form');
 if(saved)FIELDS.forEach(k=>{if(saved[k]!=null)setF(k,saved[k])});
 if(!$('ngay').value)$('ngay').value=today();
 const st=store.get('tbcc_tpl2');if(st)tpls={...DEF,...st};
-$('chips').innerHTML=REASONS.map((r,i)=>`<button type="button" data-i="${i}">${r}</button>`).join('');
+$('chips').innerHTML='<button type="button" data-i="arr" id="chipArr" hidden></button>'+REASONS.map((r,i)=>`<button type="button" data-i="${i}">${r}</button>`).join('');
+const arrReason=()=>up('cden')?`Do ảnh hưởng của tàu ${up('cden')}${up('hden')?' '+up('hden').replace(/[^A-Z]/g,''):''} về muộn`:'';
 
 $('f').addEventListener('input',()=>{render();save()});
 $('f').addEventListener('change',()=>{render();save()});
 $('f').addEventListener('submit',e=>e.preventDefault());
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('lydo').value=REASONS[b.dataset.i];render();save()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('lydo').value=b.dataset.i==='arr'?arrReason():REASONS[b.dataset.i];render();save()});
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setKind(b.dataset.k)});
 $('tpl').addEventListener('input',()=>{tpls[kind]=$('tpl').value;store.set('tbcc_tpl2',tpls);render()});
 $('resetTpl').addEventListener('click',()=>{tpls[kind]=DEF[kind];store.set('tbcc_tpl2',tpls);setKind(kind);toast('Đã khôi phục mẫu gốc')});
 $('copy').addEventListener('click',copy);$('copy2').addEventListener('click',copy);
 $('txt').addEventListener('click',saveTxt);
-$('sample').addEventListener('click',()=>{undoData=snap();setAll(SAMPLE);toast('Đã nạp dữ liệu mẫu',true)});
+$('sample').addEventListener('click',()=>{undoData=snap();setAll(kind==='phong2'?SAMPLE2:SAMPLE);toast('Đã nạp dữ liệu mẫu',true)});
 $('newf').addEventListener('click',()=>{
   undoData=snap();const o={};FIELDS.forEach(k=>o[k]=KEEP.includes(k)?undoData[k]:(k==='next'?false:''));o.ngay=today();
   setAll(o);toast('Đã tạo chuyến bay mới',true);$('cden').focus();
@@ -445,7 +463,7 @@ dz.addEventListener('drop',e=>{e.preventDefault();const f=[...e.dataTransfer.fil
 window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>e.preventDefault());
 if(window.claude)dz.hidden=true;
 
-setKind('phong');
+setKind(store.get('tbcc_kind')||'phong');
 if(/netlify\.app$/.test(location.hostname))document.documentElement.classList.add('nf');
 if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>document.querySelector('.bar').classList.toggle('off',es[0].isIntersecting));io.observe($('copy'))}
 if(!window.claude?.use)$('txt').hidden=false;
