@@ -66,6 +66,20 @@ summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:
 .bar{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:5}
 .bar .primary{flex:1}
 .bar.off{display:none}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:14px;margin-bottom:18px;background:var(--field)}
+.drop.over{border-color:var(--rule);background:color-mix(in srgb,var(--rule) 10%,var(--field))}
+.drop strong{display:block;font-size:16px}
+.drop>span{display:block;font-size:14px;color:var(--grey)}
+.drop .row{align-items:center}
+.drop a{color:var(--rule);font-size:14px;padding:0 6px}
+.btnlike{display:inline-flex;align-items:center;font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;background:var(--btn);color:#fff;cursor:pointer}
+.btnlike:focus-within{outline:2px solid var(--rule);outline-offset:2px}
+.drop progress{display:block;width:100%;height:8px;margin-top:12px;accent-color:var(--rule)}
+#ocrImg{display:block;max-height:140px;max-width:100%;margin-top:12px;border-radius:4px;border:1px solid var(--line)}
+#ocrImg[hidden],.drop progress[hidden]{display:none}
+.drop details{margin-top:10px;padding-top:6px}
+.drop pre{white-space:pre-wrap;font-size:13px;max-height:220px;overflow:auto;margin:0}
+input.got,textarea.got{background:color-mix(in srgb,var(--rule) 20%,var(--field));border-color:var(--rule)}
 .nf .bar{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .nf main{padding-bottom:170px}
 .nf #toast{bottom:140px}
@@ -97,6 +111,18 @@ summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:
   <form id="f" autocomplete="off">
     <section>
       <h2><b>1</b> Thông tin khai thác</h2>
+      <div class="drop" id="drop">
+        <strong>Điền nhanh từ ảnh</strong>
+        <span id="ocrMsg">Dán ảnh (Ctrl+V), kéo thả ảnh vào đây hoặc bấm Chọn ảnh. Trang tự đọc chữ và điền vào các ô bên dưới.</span>
+        <div class="row">
+          <label class="btnlike">Chọn ảnh<input id="pic" type="file" accept="image/*" hidden></label>
+          <button type="button" id="demo">Thử ảnh mẫu</button>
+          <a href="mau-anh.png" target="_blank" rel="noopener">Xem ảnh mẫu</a>
+        </div>
+        <progress id="ocrBar" max="1" value="0" hidden></progress>
+        <img id="ocrImg" alt="Ảnh vừa dán" hidden>
+        <details id="ocrRaw" hidden><summary>Chữ đọc được từ ảnh</summary><pre id="ocrText"></pre></details>
+      </div>
       <div class="grid">
         <label>Ngày khai thác<input id="ngay" type="date"></label>
         <label>Đơn vị báo cáo<input id="donvi" value="TB ASOC DAD"></label>
@@ -301,6 +327,121 @@ $('newf').addEventListener('click',()=>{
   setAll(o);toast('Đã tạo chuyến bay mới',true);$('cden').focus();
 });
 $('undo').addEventListener('click',()=>{if(!undoData)return;setAll(undoData);undoData=null;$('toast').style.display='none'});
+/* ===== Điền từ ảnh (OCR chạy trên máy bằng Tesseract.js) ===== */
+const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let tessP=null,worker=null,busy=false;
+const ocrMsg=t=>$('ocrMsg').textContent=t;
+const bar=p=>{$('ocrBar').hidden=false;$('ocrBar').value=p||0};
+function loadTess(){
+  if(window.Tesseract)return Promise.resolve();
+  return tessP||(tessP=new Promise((ok,no)=>{const s=document.createElement('script');s.src=TESS;s.onload=ok;s.onerror=()=>{tessP=null;no(new Error('load'))};document.head.append(s)}));
+}
+async function getWorker(){
+  await loadTess();
+  if(!worker)worker=await Tesseract.createWorker('vie+eng',1,{logger:m=>{
+    if(m.status==='recognizing text'){bar(m.progress);ocrMsg(`Đang đọc chữ… ${Math.round(m.progress*100)}%`)}
+    else{bar(m.progress);ocrMsg('Đang tải bộ đọc chữ (chỉ lần đầu, hơi lâu)…')}
+  }});
+  return worker;
+}
+async function prep(blob){
+  const img=await createImageBitmap(blob);
+  const sc=Math.min(3,Math.max(1,1600/img.width));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+  const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.25)';x.drawImage(img,0,0,c.width,c.height);
+  return c;
+}
+const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toUpperCase();
+function parseText(raw){
+  const L=raw.split(/\n+/).map(l=>l.normalize('NFC').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const N=L.map(strip),all=N.join('\n'),o={};
+  const home=(strip(v('donvi')).match(/[A-Z]{3}$/)||['DAD'])[0];
+  const TM='([01]?\\d|2[0-3])\\s?[:hH.]\\s?([0-5]\\d)';
+  const tm=(h,m)=>h.padStart(2,'0')+':'+m;
+  const after=re=>{for(let i=0;i<N.length;i++){const m=re.exec(N[i]);if(m){const s=L[i].slice(m.index+m[0].length).replace(/^[\s:.\-–=]+/,'').trim();return s||L[i+1]||''}}return ''};
+  /* ngày */
+  let m=all.match(/\b(\d{1,2})\s?[\/.-]\s?(\d{1,2})\s?[\/.-]\s?(20\d{2})\b/);
+  if(m)o.ngay=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  else if(m=all.match(new RegExp('\\b(\\d{1,2})\\s?('+MON.join('|')+')\\s?(20\\d{2})\\b')))o.ngay=`${m[3]}-${String(MON.indexOf(m[2])+1).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  /* giờ có nhãn */
+  for(const x of all.matchAll(new RegExp('\\b(NETD|NEW\\s?ETD|ETD|STD|ETA|STA)\\s*[:=]?\\s*'+TM,'g'))){
+    const k=x[1].replace(/\s/g,''),t=tm(x[2],x[3]);
+    if(k==='NETD'||k==='NEWETD')o.netd??=t;else if(k==='ETD'||k==='STD')o.etd??=t;else o.eta??=t;
+  }
+  if(!o.netd){const s=strip(after(/\bNETD\b|NEW\s?ETD/));const t=s.match(new RegExp(TM));if(t)o.netd=tm(t[1],t[2])}
+  /* chuyến bay và hành trình */
+  const FL=/\b(VN|VJ|QH|BL|VU|0V|9G)\s?-?\s?(\d{2,4})\b/,RT=/\b([A-Z]{3})\s?[-–—>]+\s?([A-Z]{3})\b/;
+  const fl=[],rt=[];
+  N.forEach((n,i)=>{
+    const f=n.match(FL),r=n.match(RT);
+    const isArr=/CHUYEN\s?DEN|\bARR/.test(n),isDep=/CHUYEN\s?DI\b|\bDEP/.test(n);
+    if(f)fl.push({v:f[1]+f[2],i,isArr,isDep,r:r&&r[1]+'-'+r[2]});
+    if(r&&!/^(BAY|TIN|CUA|SAN|GIO|DEN|THE|AND|NAM|MOI)$/.test(r[1])&&!/^(BAY|TIN|CUA|SAN|GIO|DEN|THE|AND|NAM|MOI)$/.test(r[2]))rt.push({v:r[1]+'-'+r[2],from:r[1],to:r[2],i});
+  });
+  for(const f of fl){
+    const arr=f.isArr||(!f.isDep&&f.r&&f.r.endsWith(home)),dep=f.isDep||(!f.isArr&&f.r&&f.r.startsWith(home));
+    if(arr&&!o.cden){o.cden=f.v;if(f.r)o.hden=f.r}
+    else if(dep&&!o.cdi){o.cdi=f.v;if(f.r)o.hdi=f.r}
+  }
+  const rest=fl.filter(f=>f.v!==o.cden&&f.v!==o.cdi);
+  if(!o.cdi&&rest.length)o.cdi=rest.pop().v;
+  if(!o.cden&&rest.length)o.cden=rest.shift().v;
+  for(const r of rt){if(!o.hden&&r.to===home)o.hden=r.v;else if(!o.hdi&&r.from===home)o.hdi=r.v}
+  /* tàu bay */
+  const AC=/\b(VN|\d{2}[A-Z])\s?-\s?([A-Z]\d{3})\b/;
+  N.forEach(n=>{const a=n.match(AC);if(!a)return;const reg=a[1]+'-'+a[2];
+    if(/\bCU\b|\bOLD\b|\bCU:/.test(n.slice(0,a.index)))o.accu??=reg;else if(!o.ac)o.ac=reg;else o.accu??=reg});
+  /* vị trí */
+  m=all.match(/\b(GATE|CUA|STAND|BAI|BAY)\s*(SO)?\s*[:#]?\s*(\d{1,3}[A-Z]?)\b/);
+  if(m)o.vitri=(m[1]==='GATE'||m[1]==='CUA'?'Gate ':'Bãi ')+m[3];
+  else{const s=after(/VI\s?TRI/);if(s)o.vitri=s}
+  /* tải J/W/Y */
+  const seats=re=>{for(let i=0;i<N.length;i++){if(!re.test(N[i]))continue;const r={};
+      (N[i]+' '+(N[i+1]||'')).split(/[\s\/|,;:]+/).forEach(t=>{if(/^[0-9OIL]{1,3}[JWY]$/.test(t)){const k=t.slice(-1);r[k]??=String(parseInt(t.slice(0,-1).replace(/O/g,'0').replace(/[IL]/g,'1'),10))}});
+      if(Object.keys(r).length)return r}return null};
+  const cf=seats(/\bC\/?F\b/),bk=seats(/\bB\/?K\b/);
+  if(cf){if(cf.J)o.cfj=cf.J;if(cf.W)o.cfw=cf.W;if(cf.Y)o.cfy=cf.Y}
+  if(bk){if(bk.J)o.bkj=bk.J;if(bk.W)o.bkw=bk.W;if(bk.Y)o.bky=bk.Y}
+  /* lý do, người báo cáo */
+  let ly=after(/\bLY\s?DO\b|\bREASON\b|NOI\s?DUNG/);
+  if(!ly){const i=N.findIndex(n=>/^DO\s/.test(n));if(i>=0)ly=L[i]}
+  if(ly){ly=ly.toUpperCase();o.lydo=/^DO\b/.test(ly)?ly:'DO '+ly}
+  const ng=after(/NGUOI\s?(BAO\s?CAO|THONG\s?BAO)/);if(ng)o.nguoi=ng;
+  return o;
+}
+function applyOcr(o){
+  const ids=Object.keys(o).filter(k=>FIELDS.includes(k)&&o[k]);
+  if(!ids.length)return 0;
+  undoData=snap();
+  ids.forEach(k=>{setF(k,o[k]);$(k).classList.add('got')});
+  setTimeout(()=>ids.forEach(k=>$(k).classList.remove('got')),4000);
+  render();save();
+  return ids.length;
+}
+async function handleImage(blob){
+  if(busy||!blob)return;busy=true;
+  const u=URL.createObjectURL(blob);$('ocrImg').src=u;$('ocrImg').hidden=false;
+  try{
+    bar(0);ocrMsg('Đang chuẩn bị…');
+    const w=await getWorker(),c=await prep(blob);
+    const {data:{text}}=await w.recognize(c);
+    $('ocrText').textContent=text;$('ocrRaw').hidden=false;
+    const n=applyOcr(parseText(text));
+    ocrMsg(n?`Đã điền ${n} ô từ ảnh (ô tô màu). Kiểm tra lại trước khi gửi.`:'Không nhận ra thông tin chuyến bay trong ảnh. Thử ảnh rõ hơn hoặc xem chữ đọc được bên dưới.');
+    if(n)toast(`Đã điền ${n} ô từ ảnh`,true);
+  }catch(e){ocrMsg('Không đọc được ảnh: cần kết nối mạng để tải bộ đọc chữ ở lần đầu. Thử lại sau.')}
+  finally{$('ocrBar').hidden=true;busy=false}
+}
+$('pic').addEventListener('change',e=>{handleImage(e.target.files[0]);e.target.value=''});
+$('demo').addEventListener('click',async()=>{try{const r=await fetch('mau-anh.png');if(!r.ok)throw 0;handleImage(await r.blob())}catch(e){ocrMsg('Không tải được ảnh mẫu.')}});
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();handleImage(it.getAsFile())}});
+const dz=$('drop');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove('over')));
+dz.addEventListener('drop',e=>{e.preventDefault();const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)handleImage(f)});
+window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>e.preventDefault());
+if(window.claude)dz.hidden=true;
+
 setKind('phong');
 if(/netlify\.app$/.test(location.hostname))document.documentElement.classList.add('nf');
 if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>document.querySelector('.bar').classList.toggle('off',es[0].isIntersecting));io.observe($('copy'))}
