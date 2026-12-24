@@ -338,7 +338,7 @@ function loadTess(){
 }
 async function getWorker(){
   await loadTess();
-  if(!worker)worker=await Tesseract.createWorker('vie+eng',1,{logger:m=>{
+  if(!worker)worker=await Tesseract.createWorker('vie',1,{logger:m=>{
     if(m.status==='recognizing text'){bar(m.progress);ocrMsg(`Đang đọc chữ… ${Math.round(m.progress*100)}%`)}
     else{bar(m.progress);ocrMsg('Đang tải bộ đọc chữ (chỉ lần đầu, hơi lâu)…')}
   }});
@@ -397,7 +397,10 @@ function parseText(raw){
   else{const s=after(/VI\s?TRI/);if(s)o.vitri=s}
   /* tải J/W/Y */
   const seats=re=>{for(let i=0;i<N.length;i++){if(!re.test(N[i]))continue;const r={};
-      (N[i]+' '+(N[i+1]||'')).split(/[\s\/|,;:]+/).forEach(t=>{if(/^[0-9OIL]{1,3}[JWY]$/.test(t)){const k=t.slice(-1);r[k]??=String(parseInt(t.slice(0,-1).replace(/O/g,'0').replace(/[IL]/g,'1'),10))}});
+      const line=N[i].replace(re,' ').replace(/(\d)\s?[)\]}|](?=[\s\/,;]|$)/g,'$1J');
+      const toks=line.split(/[\s\/|,;:]+/).filter(Boolean);
+      toks.forEach(t=>{if(/^[0-9OIL]{1,3}[JWY]$/.test(t)){const k=t.slice(-1);r[k]??=String(parseInt(t.slice(0,-1).replace(/O/g,'0').replace(/[IL]/g,'1'),10))}});
+      if(!Object.keys(r).length){const nums=toks.filter(t=>/^\d{1,3}$/.test(t));if(nums.length===3)['J','W','Y'].forEach((k,j)=>r[k]=String(+nums[j]))}
       if(Object.keys(r).length)return r}return null};
   const cf=seats(/\bC\/?F\b/),bk=seats(/\bB\/?K\b/);
   if(cf){if(cf.J)o.cfj=cf.J;if(cf.W)o.cfw=cf.W;if(cf.Y)o.cfy=cf.Y}
