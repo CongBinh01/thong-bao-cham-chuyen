@@ -441,11 +441,17 @@ function parseText(raw){
   const ng=after(/NGUOI\s?(BAO\s?CAO|THONG\s?BAO)/);if(ng)o.nguoi=ng;
   /* dòng bảng không tiêu đề: SỐ TÀU | LOẠI | CHUYẾN | HÀNH TRÌNH | ETD | NETD | ... */
   for(const n of N){
-    const reg=n.match(/\bVN\s?-?\s?A\s?(\d{3})\b/),r=n.match(RT);
+    /* số tàu: VNA399, VN-A399, VJC108, BAV…, PIC…, VAG… */
+    const reg=n.match(/\b(VN\s?-?\s?A|VJC|BAV|PIC|VAG)\s?(\d{3})\b/),r=n.match(RT);
     if(!reg||!r)continue;
-    const typ=n.slice(reg.index+reg[0].length).match(/^[\s|:;!]*(\d{2}[A-Z])\b/);
-    if(!o.ac)o.ac=(typ?typ[1]+'-':'')+'VNA'+reg[1];
-    const f=n.slice(reg.index+reg[0].length).match(FL),fv=f&&f[1]+f[2],rv=r[1]+'-'+r[2];
+    /* loại tàu ngay sau: 32C, 320, 359, A321, 32N */
+    const typ=n.slice(reg.index+reg[0].length).match(/^[\s|:;!]*(\d{2}[A-Z]|\d{3}|A\d{3}[A-Z]?)\b/);
+    if(!o.ac)o.ac=(typ?typ[1]+'-':'')+reg[1].replace(/[\s-]/g,'')+reg[2];
+    /* số chuyến nằm giữa số tàu và hành trình; nếu chữ hãng bị đọc sai thì suy từ số tàu */
+    const seg=n.slice(reg.index+reg[0].length+(typ?typ[0].length:0),r.index);
+    const AL={VNA:'VN',VJC:'VJ',BAV:'QH',PIC:'BL',VAG:'VU'}[reg[1].replace(/[\s-]/g,'')];
+    const fm=seg.match(/([A-Z]{0,2})\s?(\d{2,4})[^A-Z0-9]*$/);
+    const fv=fm?((/^(VN|VJ|QH|BL|VU|0V|9G)$/.test(fm[1])?fm[1]:AL||fm[1])+fm[2]):null,rv=r[1]+'-'+r[2];
     const times=[...n.slice(r.index+r[0].length).matchAll(new RegExp(TM,'g'))].map(x=>tm(x[1],x[2]));
     if(r[2]!==home){
       if(fv&&(!o.cdi||o.cdi===fv))o.cdi=fv;o.hdi=rv;
