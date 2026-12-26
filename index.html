@@ -349,7 +349,8 @@ $('newf').addEventListener('click',()=>{
 $('undo').addEventListener('click',()=>{if(!undoData)return;setAll(undoData);undoData=null;$('toast').style.display='none'});
 /* ===== Điền từ ảnh (OCR chạy trên máy bằng Tesseract.js) ===== */
 const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-let tessP=null,worker=null,busy=false;
+let tessP=null,worker=null,busy=false,ocrWords=[];
+const wordsOf=d=>d.words&&d.words.length?d.words:(d.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[])));
 const ocrMsg=t=>$('ocrMsg').textContent=t;
 const bar=p=>{$('ocrBar').hidden=false;$('ocrBar').value=p||0};
 function loadTess(){
@@ -453,14 +454,20 @@ function parseText(raw){
     const fm=seg.match(/([A-Z]{0,2})\s?(\d{2,4})[^A-Z0-9]*$/);
     const fv=fm?((/^(VN|VJ|QH|BL|VU|0V|9G)$/.test(fm[1])?fm[1]:AL||fm[1])+fm[2]):null,rv=r[1]+'-'+r[2];
     const times=[...n.slice(r.index+r[0].length).matchAll(new RegExp(TM,'g'))].map(x=>tm(x[1],x[2]));
-    if(r[2]!==home){
-      if(fv&&(!o.cdi||o.cdi===fv))o.cdi=fv;o.hdi=rv;
-      if(times[0]&&!o.etd)o.etd=times[0];
-      if(times[1]&&!o.netd)o.netd=times[1];
-    }else{
-      if(fv&&(!o.cden||o.cden===fv))o.cden=fv;o.hden=rv;
-      if(times[0]&&!o.eta)o.eta=times[0];
+    /* cột NETD trống: giờ thứ hai cách giờ thứ nhất quá xa (nhảy cột) thì không lấy làm NETD */
+    if(times.length>1&&ocrWords.length){
+      const TW=new RegExp('^\\W*'+TM+'\\W*$');
+      const rw=ocrWords.find(w=>RT.test(strip(w.text)));
+      const tw=ocrWords.filter(w=>TW.test(w.text)&&(!rw||(w.bbox.x0>rw.bbox.x1&&Math.abs(w.bbox.y0-rw.bbox.y0)<=(rw.bbox.y1-rw.bbox.y0))))
+        .sort((a,b)=>a.bbox.x0-b.bbox.x0);
+      if(tw.length>1){const a=tw[0].bbox,b=tw[1].bbox;if(b.x0-a.x1>1.8*(a.x1-a.x0))times.splice(1)}
     }
+    /* dòng bảng luôn là chuyến đi: giờ 1 = ETD, giờ 2 = NETD */
+    if(fv){if(o.cden===fv){delete o.cden;delete o.hden;delete o.eta}o.cdi=fv}
+    if(o.hden===rv)delete o.hden;
+    o.hdi=rv;
+    if(times[0])o.etd=times[0];
+    if(times[1])o.netd=times[1];
     break;
   }
   /* màn hình Acceptance: "VN172 24DEC DAD (1) → HAN", Config J/W/Y = CF, Booked J/W/Y = BK */
@@ -504,7 +511,8 @@ async function handleImage(blob){
     bar(0);ocrMsg('Đang chuẩn bị…');
     const w=await getWorker(),c=await prep(blob);
     await w.setParameters({tessedit_pageseg_mode:c.width/c.height>8?'6':'3'});
-    const {data:{text}}=await w.recognize(c);
+    const {data}=await w.recognize(c,{},{text:true,blocks:true});
+    const text=data.text;ocrWords=wordsOf(data);
     $('ocrText').textContent=text;$('ocrRaw').hidden=false;
     const n=applyOcr(parseText(text));
     ocrMsg(n?`Đã điền ${n} ô từ ảnh (ô tô màu). Kiểm tra lại trước khi gửi.`:'Không nhận ra thông tin chuyến bay trong ảnh. Thử ảnh rõ hơn hoặc xem chữ đọc được bên dưới.');
