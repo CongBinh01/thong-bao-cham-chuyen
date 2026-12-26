@@ -499,6 +499,15 @@ function applyOcr(o){
   const ids=Object.keys(o).filter(k=>FIELDS.includes(k)&&o[k]);
   if(!ids.length)return 0;
   undoData=snap();
+  /* ảnh là chuyến khác chuyến đang có trên form: xoá dữ liệu cũ của chuyến trước */
+  const oldDi=v('cdi'),oldDen=v('cden');
+  if(o.cdi&&oldDi&&o.cdi!==oldDi){
+    const L=v('lydo');
+    if(L&&((oldDen&&L.includes(oldDen))||L.includes(oldDi)))setF('lydo','');
+    ['cden','hden','eta','etd','netd','ac','accu','vitri','cfj','cfw','cfy','bkj','bkw','bky']
+      .forEach(k=>{if(!o[k]&&FIELDS.includes(k))setF(k,'')});
+    if($('next'))$('next').checked=false;
+  }
   ids.forEach(k=>{setF(k,o[k]);$(k).classList.add('got')});
   setTimeout(()=>ids.forEach(k=>$(k).classList.remove('got')),4000);
   render();save();
